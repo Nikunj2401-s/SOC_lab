@@ -1,0 +1,39 @@
+version: "3.8"
+
+services:
+
+  # ── Vulnerable Target: Apache Solr 8.11.0 (uses Log4j 2.14) ──────────
+  vulnerable-app:
+    image: vulhub/solr:8.11.0
+    container_name: CORP-WEB-01
+    ports:
+      - "8983:8983"    # Solr web UI (this is your "port 8080" equivalent)
+      - "8080:8080"    # secondary HTTP (for demo curl commands)
+    environment:
+      - SOLR_OPTS=-Dlog4j2.formatMsgNoLookups=false   # keep it vulnerable
+    networks:
+      soclab:
+        ipv4_address: 192.168.100.10
+    restart: unless-stopped
+
+  # ── Filebeat: ships container logs → Elasticsearch ───────────────────
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.11.0
+    container_name: filebeat
+    user: root
+    volumes:
+      - ./filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - vulnerable-app
+    networks:
+      - soclab
+    restart: unless-stopped
+
+networks:
+  soclab:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.100.0/24

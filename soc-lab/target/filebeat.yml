@@ -1,0 +1,45 @@
+# filebeat.yml
+# Ships logs from Docker containers to Logstash
+
+filebeat.inputs:
+
+  # ── Collect all Docker container logs ─────────────────────────────
+  - type: container
+    paths:
+      - /var/lib/docker/containers/*/*.log
+    processors:
+      - add_docker_metadata:
+          host: "unix:///var/run/docker.sock"
+      - decode_json_fields:
+          fields: ["message"]
+          target: ""
+          overwrite_keys: true
+
+  # ── Watch system auth log (SSH logins, sudo, etc.) ────────────────
+  - type: log
+    paths:
+      - /var/log/auth.log
+      - /var/log/secure
+    fields:
+      log_type: auth
+    fields_under_root: true
+
+  # ── Watch syslog for cron entries ─────────────────────────────────
+  - type: log
+    paths:
+      - /var/log/syslog
+      - /var/log/messages
+    fields:
+      log_type: syslog
+    fields_under_root: true
+
+output.logstash:
+  hosts: ["logstash:5044"]
+
+# Send Filebeat own logs to Elasticsearch too
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: /var/log/filebeat
+  name: filebeat.log
+  keepfiles: 7
